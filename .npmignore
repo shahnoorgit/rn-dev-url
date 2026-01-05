@@ -1,0 +1,10 @@
+src
+*.test.ts
+*.config.ts
+tsconfig.json
+vitest.config.ts
+.gitignore
+coverage
+node_modules
+.DS_Store
+
