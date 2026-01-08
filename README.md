@@ -209,6 +209,103 @@ await getDevApiUrl(3000, {
 });
 ```
 
+## Common Usage Patterns
+
+### ❌ Why Top-Level Await Doesn't Work
+
+You **cannot** use `await` at the top level of a module like this:
+
+```typescript
+// ❌ This will fail with "await is not defined"
+import { getDevApiUrl } from 'rn-dev-url';
+
+export const apiBaseUrl = await getDevApiUrl(3000, {
+  prodUrl: 'https://api.example.com',
+});
+```
+
+**Why?** Top-level `await` requires:
+- ES2022+ target in TypeScript
+- Module type set to `"ESNext"` or `"ES2022"`
+- Your bundler/build tool to support it
+- React Native/Expo may not support it in all environments
+
+### ✅ Solution 1: Initialize at App Startup (Recommended)
+
+Create an `apibase.ts` file in your project:
+
+```typescript
+// apibase.ts
+import { getDevApiUrl } from 'rn-dev-url';
+
+let cachedUrl: string | null = null;
+
+export async function getApiBaseUrl(): Promise<string> {
+  if (cachedUrl) {
+    return cachedUrl;
+  }
+
+  const result = await getDevApiUrl(3000, {
+    prodUrl: 'https://api.example.com',
+    healthPath: '/health', // optional
+  });
+
+  cachedUrl = result.url;
+  return result.url;
+}
+```
+
+Then initialize it at app startup:
+
+```typescript
+// App.tsx or index.js
+import { getApiBaseUrl } from './apibase';
+
+// Initialize at startup
+const apiBaseUrl = await getApiBaseUrl();
+
+// Use it throughout your app
+const api = axios.create({ baseURL: apiBaseUrl });
+```
+
+### ✅ Solution 2: Use Inside Async Functions
+
+Call `getDevApiUrl` inside async functions where you need it:
+
+```typescript
+// apibase.ts
+import { getDevApiUrl } from 'rn-dev-url';
+
+export async function initializeApi() {
+  const { url } = await getDevApiUrl(3000, {
+    prodUrl: 'https://api.example.com',
+  });
+  return axios.create({ baseURL: url });
+}
+
+// Usage
+const api = await initializeApi();
+```
+
+### ✅ Solution 3: Lazy Initialization with Promise
+
+Export a promise that resolves to the URL:
+
+```typescript
+// apibase.ts
+import { getDevApiUrl } from 'rn-dev-url';
+
+export const apiBaseUrlPromise = getDevApiUrl(3000, {
+  prodUrl: 'https://api.example.com',
+}).then(result => result.url);
+
+// Usage in other files
+import { apiBaseUrlPromise } from './apibase';
+
+const url = await apiBaseUrlPromise;
+const api = axios.create({ baseURL: url });
+```
+
 ## Examples
 
 ### Basic Usage
